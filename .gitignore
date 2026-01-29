@@ -1,0 +1,47 @@
+# Unity
+Library/
+Temp/
+obj/
+Builds/
+Logs/
+UserSettings/
+.vs/
+*.csproj
+*.sln
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Build artifacts
+*.apk
+*.aab
+*.obb
+
+# User-specific files
+*.suo
+*.user
+*.userosscache
+*.sln.docstates
+
+# NuGet
+*.nupkg
+*.nuget.props
+*.nuget.targets
+
+# Local packages
+packages/
+
+# EditorConfig local overrides
+.editorconfig.local
+
+# Fusion/Photon
+Photon/
+Assets/Photon/
