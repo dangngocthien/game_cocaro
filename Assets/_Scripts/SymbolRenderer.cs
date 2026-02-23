@@ -5,8 +5,8 @@ public class SymbolRenderer : MonoBehaviour
     [SerializeField] private Color colorX = new Color(0, 1, 0); // Xanh lá
     [SerializeField] private Color colorO = new Color(1, 0, 0); // Đỏ
     
-    private const float SYMBOL_SIZE = 0.3f;
-    private const float LINE_WIDTH = 0.05f;
+    private const float SYMBOL_SIZE = 0.4f;
+    private const float LINE_WIDTH = 0.07f;
 
     /// <summary>
     /// Vẽ ký hiệu X tại vị trí cell

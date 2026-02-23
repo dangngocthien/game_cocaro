@@ -1,183 +1,194 @@
 ﻿# TicTacToe Network Game - Rebuild Plan
 
-## 📊 Kiến Trúc Tổng Quan
+## 📊 Architecture Overview
 
-### Scenes
-1. **Startup Scene (Index 0)** - Menu chọn Host/Client
-2. **Game Scene (Index 1)** - Gameplay với Tilemap
+**Project Type:** Unity 2D Networked Game (Fusion Networking)  
+**Target:** .NET Framework 4.7.1 | C# 9.0  
+**Status:** ✅ Complete Implementation
 
-### Không dùng Prefabs - Chỉ Scene Objects + Tilemap
-
----
-
-## 📝 Script Plan
-
-### 1. **NetworkGameManager.cs** (Scene: Game)
-- ✅ Quản lý toàn bộ network + logic game
-- ✅ Kế thừa `NetworkBehaviour` + `INetworkRunnerCallbacks`
-- ✅ RPC để sync nước đi giữa Host/Client
-- ✅ Singleton pattern
-
-**Trách nhiệm:**
-- Quản lý turn (Host: X=Player1, Client: O=Player2)
-- Kiểm tra thắng/thua/hòa
-- Update UI (turn text, connection status, etc)
-- Handle mouse input để đánh cờ
+### Game Structure
+- **2 Scenes:** Startup (Menu) → Game (Tilemap-based Gameplay)
+- **No Prefabs** - Scene objects + Tilemap only
+- **19x19 Board:** 5-in-a-row win condition
+- **Turn-based:** Host=X (Player1), Client=O (Player2)
 
 ---
 
-### 2. **GameUIManager.cs** (Scene: Game)
-- ✅ Update UI elements (currentTurnText, playerSymbolText, etc)
-- ✅ Hiển thị connection status
-- ✅ Hiển thị game over panel
-- ✅ Back to menu button
+## 🎯 Core Scripts (5 Total)
+
+| Script | Scene | Key Responsibility |
+|--------|-------|-------------------|
+| **NetworkGameManager.cs** | Game | Network logic + turn management + move validation + RPC sync |
+| **BoardManager.cs** | Game | Tilemap state + win/draw detection + symbol placement |
+| **GameUIManager.cs** | Game | UI updates (turn, status, game-over panel) |
+| **NetworkedLauncher.cs** | Startup | Host/Client initialization + NetworkRunner setup |
+| **MenuUIManager.cs** | Startup | Host/Client button handlers |
+
+### Supporting Scripts
+- **SymbolRenderer.cs** - Render X/O symbols on board
+- **GridRenderer.cs** - Draw 19x19 grid using LineRenderer
+- **CameraZoomController.cs** - Camera zoom + pan controls ⭐ NEW
+- **ZoomInfoUI.cs** - Display zoom level + input hints ⭐ NEW
 
 ---
 
-### 3. **BoardManager.cs** (Scene: Game)
-- ✅ Quản lý bàn cờ (Tilemap)
-- ✅ Kiểm tra vị trí hợp lệ
-- ✅ Lưu trạng thái ô (trống/X/O)
-- ✅ Kiểm tra thắng (5 nước liên tiếp)
-
----
-
-### 4. **NetworkLauncher.cs** (Scene: Startup)
-- ✅ Khởi động Host hoặc Client
-- ✅ Tạo NetworkRunner
-- ✅ Load Game Scene sau khi kết nối
-- ✅ Đăng ký callbacks
-
----
-
-### 5. **MenuUIManager.cs** (Scene: Startup)
-- ✅ Hiển thị Host/Client buttons
-- ✅ Gọi NetworkLauncher để khởi động
-
----
-
-## 🎯 Flow Execution
-
----
-
-## 🔧 Unity Editor Setup
-
-### **Scene 0 - Startup Scene**
-
-#### Hierarchy:
+## 🔗 Data Flow
 
 ```
-StartupScene
-├── HostButton
-├── ClientButton
-├── NetworkLauncher (empty GameObject)
-└── MenuUIManager (empty GameObject)
+Input (Mouse Click)
+  ↓
+HandleMouseInput() → Get cell position
+  ↓
+RPC_RequestMove(cellX, cellY, symbol) → StateAuthority validates
+  ↓
+RPC_BroadcastMove() → All clients place symbol + check win/draw
+  ↓
+UpdateUI() + Swap turn (isMyTurn toggle)
 ```
-
-#### Setup:
-1. **HostButton:**
-   - Component: `Button`
-   - Text: "HOST"
-   - On Click → MenuUIManager.OnHostClick()
-
-2. **ClientButton:**
-   - Component: `Button`
-   - Text: "CLIENT"
-   - On Click → MenuUIManager.OnClientClick()
-
-3. **NetworkLauncher GameObject:**
-   - Add component: `NetworkLauncher.cs`
-   - Drag vào Startup Scene (không serialize field)
-
-4. **MenuUIManager GameObject:**
-   - Add component: `MenuUIManager.cs`
-   - [SerializeField] hostButton → Drag HostButton
-   - [SerializeField] clientButton → Drag ClientButton
-   - [SerializeField] networkLauncher → Drag NetworkLauncher
 
 ---
 
-### **Scene 1 - Game Scene**
+## ⚙️ Scene Setup Reference
 
-#### Hierarchy:
-
+### Scene 0 - Startup
 ```
-GameScene
-├── Board (Tilemap)
-├── NetworkGameManager (empty GameObject)
-└── GameUIManager (empty GameObject)
+Hierarchy:
+├── HostButton → MenuUIManager.OnHostClick()
+├── ClientButton → MenuUIManager.OnClientClick()
+├── NetworkedLauncher [Script]
+└── MenuUIManager [Script]
 ```
 
-#### Setup:
-1. **Board:**
-   - Component: `TilemapRenderer`
-   - Tile Palette: `Create New Tile Palette...` để tạo palette mới
-   - Tiles: Drag and drop các tile vào bảng xếp hạng
+### Scene 1 - Game
+```
+Hierarchy:
+├── Main Camera
+│   ├── [NEW] CameraZoomController [Script]
+│   └── Canvas
+│       └── ZoomInfoUI [Script] ⭐ NEW
+├── Tilemap (19x19 grid)
+├── NetworkGameManager [Script + NetworkObject]
+├── GameUIManager [Script]
+├── SymbolRenderer [Script]
+└── GridRenderer [Script]
+```
 
-2. **NetworkGameManager:**
-   - Add component: `NetworkGameManager.cs`
-   - [SerializeField] boardManager → Drag Board
-   - [SerializeField] gameUIManager → Drag GameUIManager
-
-3. **GameUIManager:**
-   - Add component: `GameUIManager.cs`
-   - [SerializeField] currentTurnText → Drag Text UI hiển thị lượt đi
-   - [SerializeField] playerSymbolText → Drag Text UI hiển thị ký hiệu người chơi
-
-#### Setup Step-by-Step:
-
-**1. Create Tilemap:**
-   - Right-click Hierarchy → 2D Object → Tilemap
-   - Name: `TilemapBoard`
-   - Add Grid component if not auto-added
-
-**2. NetworkManager GameObject:**
-   - Create empty GameObject: `NetworkManager`
-   - Add components:
-     - `NetworkObject` (Fusion)
-     - `NetworkGameManager.cs` (custom)
-   - Serialize fields:
-     - [SerializeField] boardManager → Drag BoardManager GameObject
-     - [SerializeField] gameUIManager → Drag GameUIManager GameObject
-
-**3. BoardManager GameObject:**
-   - Create empty GameObject: `BoardManager`
-   - Add component: `BoardManager.cs`
-   - Serialize fields:
-     - [SerializeField] tilemap → Drag Tilemap
-
-**4. GameUIManager GameObject:**
-   - Create empty GameObject: `GameUIManager`
-   - Add component: `GameUIManager.cs`
-   - Serialize fields:
-     - [SerializeField] currentTurnText → Drag currentTurnText
-     - [SerializeField] playerSymbolText → Drag playerSymbolText
-     - [SerializeField] moveCountText → Drag moveCountText
-     - [SerializeField] connectionStatusText → Drag connectionStatusText
-     - [SerializeField] gameOverPanel → Drag GameOverPanel
-     - [SerializeField] resultText → Drag resultText
-     - [SerializeField] backToMenuButton → Drag backToMenuButton
-
-**5. Back to Menu Button:**
-   - On Click → GameUIManager.OnBackToMenuClick()
+**Key Serialized Fields:**
+- `NetworkGameManager` → references `BoardManager`, `GameUIManager`
+- `BoardManager` → references `Tilemap`, `SymbolRenderer`
+- `GameUIManager` → references UI Text/Panel elements
+- `CameraZoomController` → references serialized zoom/pan settings
+- `ZoomInfoUI` → references zoom percentage Text element
 
 ---
 
-## 🎯 Key Points
+## 🎥 Camera & Zoom Controls ⭐ NEW
 
-✅ **No Prefabs** - Scene objects only  
-✅ **Tilemap-based** - X, O sprites on tilemap  
-✅ **Fusion Networking** - NetworkBehaviour + INetworkRunnerCallbacks  
-✅ **RPC-based Sync** - Host validates moves  
-✅ **Turn-based** - Host goes first (Player 1 = X)  
-✅ **Singleton UI** - GameUIManager updates in real-time  
+### Input Mapping
+| Input | Action | Notes |
+|-------|--------|-------|
+| **Scroll Wheel Up** | Zoom in | Min: 5 units (full board), Max: 15 units (detail) |
+| **Scroll Wheel Down** | Zoom out | Reveals more of board |
+| **+/= Key** | Zoom in (hold) | Smooth zoom alternative |
+| **- Key** | Zoom out (hold) | Smooth zoom alternative |
+| **Right Mouse Drag** | Pan camera | Move around board freely |
+| **R Key** | Reset camera | Back to center (9.5, 9.5) |
+
+### Features
+- **Smooth Zoom:** Adjustable `zoomSpeed` (default: 2)
+- **Pan Control:** Right-click drag to explore board
+- **Zoom Display:** Real-time percentage shown on UI (0-100%)
+- **Input Hints:** On-screen guide text
+
+### Implementation Details
+```csharp
+// CameraZoomController attached to Main Camera
+minZoom = 5f;    // Can see entire 19x19 board
+maxZoom = 15f;   // Zoom in for detail play
+zoomSpeed = 2f;  // Smooth zoom curve
+panSpeed = 0.1f; // Camera drag sensitivity
+```
 
 ---
 
-## 📌 Next Steps
+## 🎮 Game Logic Highlights
 
-1. ✅ Create all scripts
-2. ✅ Setup Unity Editor hierarchy
-3. ✅ Add Tilemap tiles (X, O sprites)
-4. ✅ Test Host/Client connection
-5. ✅ Test game logic
+### Move Validation (BoardManager)
+```csharp
+IsCellEmpty(cellPos) // Check if position free
+PlaceSymbolAtCell(cellPos, symbol) // Place X or O
+```
+
+### Win Detection (5-in-a-row)
+- Checks 4 directions: horizontal, vertical, diagonal (2x)
+- `CheckDirection()` counts consecutive symbols before & after
+
+### RPC Sync
+- **Client** sends: `RPC_RequestMove()` → StateAuthority only
+- **Host** validates + broadcasts: `RPC_BroadcastMove()` → All
+- **All clients** update board state + UI
+
+---
+
+## ✅ Implementation Status
+
+| Component | Status | Notes |
+|-----------|--------|-------|
+| Network foundation | ✅ Done | Fusion setup + NetworkRunner |
+| RPC system | ✅ Done | Move validation + broadcast |
+| Board state | ✅ Done | Dictionary-based tracking |
+| Win detection | ✅ Done | 5-in-a-row check |
+| Turn management | ✅ Done | Host first, toggle on each move |
+| UI system | ✅ Done | Dynamic updates via callbacks |
+| Input handling | ✅ Done | Mouse-to-cell conversion |
+| **Camera Zoom** | ✅ Done | Scroll wheel + ±/- keys |
+| **Camera Pan** | ✅ Done | Right-click drag |
+| **Zoom UI Display** | ✅ Done | Real-time percentage + hints |
+
+---
+
+## 🔧 Key Implementation Details
+
+### Turn Management
+```csharp
+// Host (Server) = true for X, Client = false for O
+isMyTurn = (Runner.IsServer && myPlayerSymbol == 'X') ||
+           (!Runner.IsServer && myPlayerSymbol == 'O');
+```
+
+### Cell Position Conversion
+```csharp
+Vector3Int cellPos = tilemap.WorldToCell(worldPos);
+// Validate: 0 <= cellX/Y < 19
+```
+
+### Game Over Conditions
+1. **Win:** 5+ consecutive symbols in any direction
+2. **Draw:** 361 moves (19×19 board full)
+
+---
+
+## 📌 Known Considerations
+
+- Board resets via `BoardManager.ResetBoard()` (clears dictionary + destroys symbols)
+- `SymbolRenderer` creates individual GameObjects for each symbol
+- `NetworkedLauncher.CurrentRunner` exposed for UI reference (static access pattern)
+- Mouse input only active when `isMyTurn = true`
+
+---
+
+## 🔐 Git Workflow
+
+**Branch:** master | **Status:** Clean ✅
+
+**Rule:** ALL git operations require user approval first
+- Add/commit/push/branch/merge must be explicitly authorized
+- Read-only operations (status/log/diff) don't need approval
+
+---
+
+## 📦 Dependencies
+
+- **Photon Fusion** - Networking framework
+- **Unity 2D** - Tilemap + LineRenderer
+- **.NET Framework 4.7.1** - Target platform

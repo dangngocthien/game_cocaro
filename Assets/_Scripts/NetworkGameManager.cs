@@ -31,7 +31,6 @@ public class NetworkGameManager : NetworkBehaviour
     {
         Debug.Log("[NetworkGameManager] OnNetworkSpawned called!");
 
-        isGameReady = true;
         moveCount = 0;
 
         // Dùng static reference
@@ -58,10 +57,28 @@ public class NetworkGameManager : NetworkBehaviour
             Debug.Log("I am CLIENT (O) - Opponent Turn");
         }
 
-        if (gameUIManager != null)
+        // ⭐ CHỈ kích hoạt game khi có đủ 2 player trong room
+        // Kiểm tra số player kết nối với runner
+        if (runner.SessionInfo.PlayerCount >= 2)
         {
-            gameUIManager.UpdateUI(isServer, (char)myPlayerSymbol, isMyTurn);
-            gameUIManager.UpdateConnectionStatus("CONNECTED");
+            Debug.Log($"[NetworkGameManager] Game Ready! {runner.SessionInfo.PlayerCount} players connected");
+            isGameReady = true;
+            
+            if (gameUIManager != null)
+            {
+                gameUIManager.OnOpponentFound();
+                gameUIManager.UpdateUI(isServer, (char)myPlayerSymbol, isMyTurn);
+                Debug.Log("[NetworkGameManager] UI updated - opponent found!");
+            }
+            else
+            {
+                Debug.LogError("[NetworkGameManager] GameUIManager is null!");
+            }
+        }
+        else
+        {
+            Debug.Log($"[NetworkGameManager] Waiting for second player... ({runner.SessionInfo.PlayerCount}/2 players)");
+            isGameReady = false;
         }
     }
 
@@ -73,10 +90,22 @@ public class NetworkGameManager : NetworkBehaviour
 
     private void Update()
     {
+        // Double check: nếu chưa có đủ 2 player, không cho phép chơi
+        NetworkRunner runner = NetworkedLauncher.CurrentRunner;
+        if (runner != null && runner.SessionInfo.PlayerCount < 2)
+        {
+            isGameReady = false;
+            return;
+        }
+
+        // Chỉ cho phép input khi:
+        // 1. Game đã ready (opponent found)
+        // 2. Đến lượt của player này
         if (!isGameReady || !isMyTurn)
             return;
 
         HandleMouseInput();
+        HandleCameraInput();
     }
 
     private void HandleMouseInput()
@@ -96,6 +125,18 @@ public class NetworkGameManager : NetworkBehaviour
                 // Gửi cell position thay vì world position
                 RPC_RequestMove(cellPos.x, cellPos.y, myPlayerSymbol);
                 isMyTurn = false; // Tạm block input ngay
+            }
+        }
+    }
+
+    private void HandleCameraInput()
+    {
+        if (Input.GetKeyDown(KeyCode.R))
+        {
+            CameraZoomController cameraController = Camera.main.GetComponent<CameraZoomController>();
+            if (cameraController != null)
+            {
+                cameraController.ResetCamera();
             }
         }
     }
@@ -174,4 +215,7 @@ public class NetworkGameManager : NetworkBehaviour
     {
         return moveCount;
     }
+
+    // Hàm công khai để kiểm tra trạng thái game
+    public bool IsGameReady() => isGameReady;
 }

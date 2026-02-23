@@ -104,17 +104,29 @@ public class NetworkedLauncher : MonoBehaviour, INetworkRunnerCallbacks
     public void OnReliableDataReceived(NetworkRunner runner, PlayerRef player, ReliableKey key, System.ArraySegment<byte> data) { }
     public void OnReliableDataProgress(NetworkRunner runner, PlayerRef player, ReliableKey key, float progress) { }
 
-    // Callback này sẽ báo khi Scene load xong
+    // Callback này sẽ báo khi Scene load xong - cả 2 player đã connected
     public void OnSceneLoadDone(NetworkRunner runner)
     {
-        Debug.Log("[NetworkedLauncher] OnSceneLoadDone - Scene synced and loaded!");
+        Debug.Log($"[NetworkedLauncher] OnSceneLoadDone - Scene synced! Players in room: {runner.SessionInfo.PlayerCount}");
         
-        // Tìm NetworkGameManager đã có sẵn trong scene
+        // Tìm GameUIManager - nó sẽ được thông báo bởi NetworkGameManager khi có đủ 2 player
+        var gameUIManager = FindObjectOfType<GameUIManager>();
+        if (gameUIManager != null)
+        {
+            Debug.Log("[NetworkedLauncher] GameUIManager found and ready");
+        }
+        else
+        {
+            Debug.LogError("[NetworkedLauncher] GameUIManager not found in scene!");
+        }
+        
+        // Tìm NetworkGameManager
         var networkGameManager = FindObjectOfType<NetworkGameManager>();
         if (networkGameManager != null)
         {
-            Debug.Log("[NetworkedLauncher] NetworkGameManager found, initializing...");
-            networkGameManager.OnNetworkSpawned();
+            Debug.Log("[NetworkedLauncher] NetworkGameManager found");
+            // NetworkGameManager sẽ tự gọi OnNetworkSpawned() khi Spawned() được gọi
+            // và sẽ kiểm tra player count
         }
         else
         {
@@ -122,11 +134,50 @@ public class NetworkedLauncher : MonoBehaviour, INetworkRunnerCallbacks
         }
     }
 
-    public void OnSceneLoadStart(NetworkRunner runner) { }
+    // Callback này được gọi khi scene bắt đầu load
+    public void OnSceneLoadStart(NetworkRunner runner)
+    {
+        Debug.Log("[NetworkedLauncher] OnSceneLoadStart - Scene loading...");
+        
+        // Chờ một frame để đảm bảo tất cả GameObjects đã được initialize
+        StartCoroutine(ShowSearchingStateNextFrame());
+    }
+
+    private System.Collections.IEnumerator ShowSearchingStateNextFrame()
+    {
+        yield return null; // Chờ một frame
+        
+        var gameUIManager = FindObjectOfType<GameUIManager>();
+        if (gameUIManager != null)
+        {
+            Debug.Log("[NetworkedLauncher] Found GameUIManager, calling ShowSearchingState");
+            gameUIManager.ShowSearchingState();
+            Debug.Log("[NetworkedLauncher] ShowSearchingState completed - waiting for opponent...");
+        }
+        else
+        {
+            Debug.LogError("[NetworkedLauncher] GameUIManager not found in scene!");
+        }
+    }
+
     public void OnShutdown(NetworkRunner runner, ShutdownReason shutdownReason) { }
     public void OnInput(NetworkRunner runner, NetworkInput input) { }
     public void OnInputMissing(NetworkRunner runner, PlayerRef player, NetworkInput input) { }
-    public void OnPlayerJoined(NetworkRunner runner, PlayerRef player) { }
+    public void OnPlayerJoined(NetworkRunner runner, PlayerRef player)
+    {
+        Debug.Log($"[NetworkedLauncher] OnPlayerJoined! Player count: {runner.SessionInfo.PlayerCount}");
+        
+        // Khi player 2 vào, báo cho NetworkGameManager update UI
+        if (runner.SessionInfo.PlayerCount >= 2)
+        {
+            var networkGameManager = FindObjectOfType<NetworkGameManager>();
+            if (networkGameManager != null)
+            {
+                Debug.Log("[NetworkedLauncher] Both players connected! Calling OnNetworkSpawned");
+                networkGameManager.OnNetworkSpawned();
+            }
+        }
+    }
     public void OnPlayerLeft(NetworkRunner runner, PlayerRef player) { }
     public void OnObjectEnterAOI(NetworkRunner runner, NetworkObject obj, PlayerRef player) { }
     public void OnObjectExitAOI(NetworkRunner runner, NetworkObject obj, PlayerRef player) { }
