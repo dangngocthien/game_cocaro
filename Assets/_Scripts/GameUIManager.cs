@@ -22,6 +22,9 @@ public class GameUIManager : MonoBehaviour
     [SerializeField] private Button menuButton; // Menu button (left)
     [SerializeField] private Button chatButton; // Chat button (middle)
     
+    // Menu Panel (in-game menu)
+    [SerializeField] private GameObject menuPanel; // Panel containing exit, draw, giveup options
+    
     // Game Over Panel
     [SerializeField] private GameObject gameOverPanel;
     [SerializeField] private TextMeshProUGUI resultText;
@@ -203,19 +206,57 @@ public class GameUIManager : MonoBehaviour
     private void OnBackClick()
     {
         Debug.Log("[GameUIManager] Back button clicked");
-        SceneManager.LoadScene(0); // Load Startup Scene
+        
+        // Check if game is started
+        if (isGameStarted)
+        {
+            // Game is in progress - show confirmation panel before leaving
+            Debug.Log("[GameUIManager] Game in progress - Showing leave confirmation panel");
+            
+            GameMenuUIManager gameMenuUIManager = FindObjectOfType<GameMenuUIManager>();
+            if (gameMenuUIManager != null)
+            {
+                gameMenuUIManager.ShowLeaveGameConfirmation();
+            }
+        }
+        else
+        {
+            // Still searching for opponent - can exit normally
+            Debug.Log("[GameUIManager] Still searching - exiting normally");
+            SceneManager.LoadScene(0); // Load Startup Scene
+        }
     }
 
     private void OnMenuClick()
     {
-        Debug.Log("[GameUIManager] Menu button clicked - TODO: Show menu");
-        // TODO: Implement menu panel
+        Debug.Log("[GameUIManager] Menu button clicked");
+        
+        // Tìm GameMenuUIManager và toggle menu
+        GameMenuUIManager gameMenuUIManager = FindObjectOfType<GameMenuUIManager>();
+        if (gameMenuUIManager != null)
+        {
+            gameMenuUIManager.ToggleGameMenu();
+        }
+        else
+        {
+            Debug.LogWarning("[GameUIManager] GameMenuUIManager not found in scene!");
+        }
     }
 
     private void OnChatClick()
     {
-        Debug.Log("[GameUIManager] Chat button clicked - TODO: Show chat");
-        // TODO: Implement chat panel
+        Debug.Log("[GameUIManager] Chat button clicked");
+        
+        // Tìm ChatUIManager và mở chat
+        ChatUIManager chatUIManager = FindObjectOfType<ChatUIManager>();
+        if (chatUIManager != null)
+        {
+            chatUIManager.ToggleChat();
+        }
+        else
+        {
+            Debug.LogWarning("[GameUIManager] ChatUIManager not found in scene!");
+        }
     }
 
     public void OnBackToMenuClick()

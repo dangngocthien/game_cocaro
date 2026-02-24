@@ -211,6 +211,163 @@ public class NetworkGameManager : NetworkBehaviour
         }
     }
 
+    [Rpc(RpcSources.All, RpcTargets.StateAuthority)]
+    public void RPC_PlayerGiveUp(byte surrenderedSymbol)
+    {
+        // Only host can process this
+        NetworkRunner runner = NetworkedLauncher.CurrentRunner;
+        if (runner == null || !runner.IsServer)
+        {
+            Debug.LogWarning("[RPC_PlayerGiveUp] Only host should process this!");
+            return;
+        }
+
+        char surrenderedChar = (char)surrenderedSymbol;
+        Debug.Log($"[RPC_PlayerGiveUp] Player {surrenderedChar} has surrendered!");
+        
+        // Determine the winner
+        // If player with symbol X gave up, O wins, and vice versa
+        byte winnerSymbol = (byte)(surrenderedSymbol == 88 ? 79 : 88); // 'X' = 88, 'O' = 79
+        
+        RPC_BroadcastGameOver(winnerSymbol);
+    }
+
+    [Rpc(RpcSources.StateAuthority, RpcTargets.All)]
+    private void RPC_BroadcastGameOver(byte winnerSymbol)
+    {
+        char winnerChar = (char)winnerSymbol;
+        Debug.Log($"[RPC_BroadcastGameOver] Winner: {winnerChar}");
+        
+        string resultMsg;
+        if (winnerChar == 'X')
+        {
+            resultMsg = "HOST (X) WINS!";
+        }
+        else if (winnerChar == 'O')
+        {
+            resultMsg = "CLIENT (O) WINS!";
+        }
+        else
+        {
+            resultMsg = "DRAW!";
+        }
+
+        if (gameUIManager != null)
+        {
+            gameUIManager.ShowGameOverPanel(resultMsg);
+        }
+        
+        isGameReady = false;
+    }
+
+    // ========== DRAW REQUEST SYSTEM ==========
+
+    [Rpc(RpcSources.All, RpcTargets.StateAuthority)]
+    public void RPC_RequestDraw(byte requestingPlayerSymbol)
+    {
+        // Only host can process this
+        NetworkRunner runner = NetworkedLauncher.CurrentRunner;
+        if (runner == null || !runner.IsServer)
+        {
+            Debug.LogWarning("[RPC_RequestDraw] Only host should process this!");
+            return;
+        }
+
+        byte targetPlayerSymbol = (byte)(requestingPlayerSymbol == 88 ? 79 : 88); // If X requests, send to O, and vice versa
+        Debug.Log($"[RPC_RequestDraw] Player {(char)requestingPlayerSymbol} requested draw. Sending to player {(char)targetPlayerSymbol}");
+        
+        RPC_BroadcastDrawRequest(targetPlayerSymbol);
+    }
+
+    [Rpc(RpcSources.StateAuthority, RpcTargets.All)]
+    private void RPC_BroadcastDrawRequest(byte targetPlayerSymbol)
+    {
+        Debug.Log($"[RPC_BroadcastDrawRequest] Broadcasting draw request to player {(char)targetPlayerSymbol}");
+        
+        // Only show draw request panel if this is the target player
+        if (targetPlayerSymbol != myPlayerSymbol)
+        {
+            Debug.Log("[RPC_BroadcastDrawRequest] This draw request is not for me");
+            return;
+        }
+
+        // Find GameMenuUIManager and show draw request
+        GameMenuUIManager gameMenuUIManager = FindObjectOfType<GameMenuUIManager>();
+        if (gameMenuUIManager != null)
+        {
+            gameMenuUIManager.ShowDrawRequest("Đối phương có muốn hòa, bạn có đồng ý không?");
+        }
+        else
+        {
+            Debug.LogWarning("[RPC_BroadcastDrawRequest] GameMenuUIManager not found!");
+        }
+    }
+
+    [Rpc(RpcSources.All, RpcTargets.StateAuthority)]
+    public void RPC_AcceptDraw()
+    {
+        // Only host can process this
+        NetworkRunner runner = NetworkedLauncher.CurrentRunner;
+        if (runner == null || !runner.IsServer)
+        {
+            Debug.LogWarning("[RPC_AcceptDraw] Only host should process this!");
+            return;
+        }
+
+        Debug.Log("[RPC_AcceptDraw] Draw has been accepted by opponent!");
+        
+        RPC_BroadcastGameOver(0); // 0 = no winner (draw), we'll handle this specially
+    }
+
+    [Rpc(RpcSources.All, RpcTargets.StateAuthority)]
+    public void RPC_RejectDraw()
+    {
+        // Only host can process this
+        NetworkRunner runner = NetworkedLauncher.CurrentRunner;
+        if (runner == null || !runner.IsServer)
+        {
+            Debug.LogWarning("[RPC_RejectDraw] Only host should process this!");
+            return;
+        }
+
+        Debug.Log("[RPC_RejectDraw] Draw has been rejected by opponent!");
+        
+        RPC_BroadcastDrawRejected();
+    }
+
+    [Rpc(RpcSources.StateAuthority, RpcTargets.All)]
+    private void RPC_BroadcastDrawRejected()
+    {
+        Debug.Log("[RPC_BroadcastDrawRejected] Draw request rejected - game continues");
+        
+        // Find GameMenuUIManager and hide draw request panel
+        GameMenuUIManager gameMenuUIManager = FindObjectOfType<GameMenuUIManager>();
+        if (gameMenuUIManager != null)
+        {
+            gameMenuUIManager.HideDrawRequest();
+        }
+        else
+        {
+            Debug.LogWarning("[RPC_BroadcastDrawRejected] GameMenuUIManager not found!");
+        }
+    }
+
+    [Rpc(RpcSources.All, RpcTargets.StateAuthority)]
+    public void RPC_PlayerLeaveGame(byte winnerSymbol)
+    {
+        // Only host can process this
+        NetworkRunner runner = NetworkedLauncher.CurrentRunner;
+        if (runner == null || !runner.IsServer)
+        {
+            Debug.LogWarning("[RPC_PlayerLeaveGame] Only host should process this!");
+            return;
+        }
+
+        Debug.Log($"[RPC_PlayerLeaveGame] A player left the game - Winner is: {(char)winnerSymbol}");
+        
+        RPC_BroadcastGameOver(winnerSymbol);
+    }
+
     public int GetMoveCount()
     {
         return moveCount;
@@ -218,4 +375,7 @@ public class NetworkGameManager : NetworkBehaviour
 
     // Hàm công khai để kiểm tra trạng thái game
     public bool IsGameReady() => isGameReady;
+
+    // Hàm công khai để lấy symbol của player
+    public byte GetPlayerSymbol() => myPlayerSymbol;
 }

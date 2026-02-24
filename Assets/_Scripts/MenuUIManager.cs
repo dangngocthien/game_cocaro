@@ -2,6 +2,8 @@ using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
+using Fusion;
+
 public class MenuUIManager : MonoBehaviour
 {
     [SerializeField] private Button hostButton;
@@ -19,13 +21,13 @@ public class MenuUIManager : MonoBehaviour
 
     public void OnHostClick()
     {
-        Debug.Log("Starting as Host");
+        Debug.Log("[MenuUIManager] Starting as Host");
         networkLauncher.StartAsHost();
     }
 
     public void OnClientClick()
     {
-        Debug.Log("Starting as Client");
+        Debug.Log("[MenuUIManager] Starting as Client");
         networkLauncher.StartAsClient();
     }
 }
