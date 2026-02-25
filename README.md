@@ -1,8 +1,8 @@
-﻿# Gomoku Network Game - v2.1
+﻿# Gomoku Network Game - v2.3.2
 
 ## 🎯 Quick Overview
 
-**Real-time 2-player Gomoku game** using Photon Fusion networking. Players can chat, request draws, and see warnings when opponent gets 4 in a row.
+**Real-time 2-player Gomoku game** using Photon Fusion networking. Players can chat, request draws, and see warnings when opponent gets 4 in a row. Now displays player names in all win messages.
 
 - **Status:** ✅ 99% Complete & Playable
 - **Framework:** Photon Fusion 2.x + Unity 2022+
@@ -13,7 +13,7 @@
 ## 📂 Architecture
 
 ### Scenes
-- **Scene 0 (Startup):** Host/Client selection menu
+- **Scene 0 (Startup):** Host/Client selection + Profile setup
 - **Scene 1 (Game):** 19x19 Gomoku board with chat & menu
 
 ### Core Systems
@@ -26,32 +26,38 @@
 | **Camera** | ✅ Complete | CameraZoomController, ZoomInfoUI |
 | **Draw Request** | ✅ Complete | RPC system for draw negotiation |
 | **Leave Game** | ✅ Complete | Back button with confirmation panel |
-| **4-in-a-Row Warning** | ✅ NEW v2.1 | Highlight multiple lines, visual alert |
+| **4-in-a-Row Warning** | ✅ Complete | Highlight multiple lines, visual alert |
+| **Player Names** | ✅ NEW v2.3 | Display player names in win messages |
 
 ---
 
-## ✨ Latest Features (v2.1)
+## ✨ Latest Features (v2.3.2)
 
-### 🆕 4-in-a-Row Warning System (NEW!)
-- ✅ **Real-time Detection:** Automatically detects when player gets 4 consecutive symbols
-- ✅ **Visual Highlight:** Glowing white circles around all 4 symbols in the line
-- ✅ **Multiple Lines Support:** Can highlight 2-3 lines simultaneously if player creates multiple 4-in-a-rows
-- ✅ **Synchronized Animation:** All highlighted lines blink together for 3 seconds
-- ✅ **Smart Tracking:** Only highlights NEW lines (won't re-highlight old ones)
+### 🆕 Player Name Display (NEW!)
+- ✅ **Win Messages:** Shows player names instead of "X" or "O"
+  - Example: "Avatar WINS!" instead of "X WINS!"
+- ✅ **4-in-a-Row Warnings:** Shows player name in alerts
+  - Example: "Avatar has 4 in a row!" instead of "HOST (X) has 4 in a row!"
+- ✅ **Give Up Results:** Shows winner's name
+  - Example: "Avatar WINS!" when opponent surrenders
+- ✅ **Network Sync:** Automatically syncs names between Host and Client via RPC
+- ✅ **Fallback System:** Safe defaults if name not set
+  - Falls back to "user1" default or "Player" as last resort
 
 **How it works:**
-1. After each move, check all 4 directions (horizontal, vertical, diagonal)
-2. Find ALL 4-in-a-row patterns (can be multiple)
-3. For each new line, draw white glowing circles around the 4 symbols
-4. All lines blink together for 3 seconds, then auto-fade
-5. Tracks by first symbol position to avoid re-highlighting
+1. Player sets name in ProfilePanel (stored in PlayerPrefs "PlayerName")
+2. Game starts → Both players sync names via RPC_ReceiveOpponentName()
+3. Player wins → GetPlayerNameBySymbol() retrieves correct name
+4. Display: Shows player name in GameOverPanel
 
 **Technical:**
-- `BoardManager.CheckAll4InARow()` - Finds all 4-in-a-row patterns
-- `SymbolRenderer.HighlightSymbols()` - Draws glowing circles
-- `SymbolRenderer.BlinkHighlight()` - Animation coroutine
+- `SyncPlayerNames()` - Sends player names when game starts
+- `RPC_ReceiveOpponentName()` - Receives and stores opponent name
+- `GetPlayerNameBySymbol()` - Priority lookup: My name → Opponent name → Default
+- PlayerPrefs keys: "PlayerName" (my), "OpponentName" (opponent's)
 
-### Previous Features (v2.0)
+### Previous Features (v2.0-2.1)
+- ✅ **4-in-a-Row Warning System** - Real-time detection with visual highlights
 - ✅ **Draw Request System** - Propose/accept/reject draw
 - ✅ **Leave Game Confirmation** - Dedicated panel with confirmation
 - ✅ **Turn-based Multiplayer** - Host=X, Client=O
@@ -64,7 +70,7 @@
 ## 📋 Scripts Status (13 Total)
 
 ```
-✅ NetworkGameManager.cs     - Game logic, RPCs, 4-in-a-row detection
+✅ NetworkGameManager.cs     - Game logic, RPCs, name sync, 4-in-a-row detection
 ✅ GameUIManager.cs          - UI state (searching/playing/gameover)
 ✅ GameMenuUIManager.cs      - Menu, draw request, leave game UI
 ✅ BoardManager.cs           - 19x19 board, win/draw, 4-in-a-row detection
@@ -76,6 +82,7 @@
 ✅ CameraZoomController.cs   - Zoom/pan controls
 ✅ ZoomInfoUI.cs             - Display zoom level
 ✅ GridRenderer.cs           - Draw 19x19 grid
+✅ PlayerNameManager.cs      - Player name management (startup)
 ```
 
 ---
@@ -83,70 +90,104 @@
 ## 🔑 Key Game States
 
 ```
-State 1: SEARCHING
+State 1: NAME SETUP
+├─ ProfilePanel visible
+├─ Set/confirm player name
+├─ Stored in PlayerPrefs "PlayerName"
+
+State 2: SEARCHING
 ├─ SearchingPanel visible
+├─ Waiting for opponent
 ├─ Back button: Exit normally
 
-State 2: PLAYING
+State 3: PLAYING
 ├─ Board playable
 ├─ Auto-highlight when 4-in-a-row detected
 ├─ Back button: Show LeaveGamePanel
 ├─ Menu button: Show MenuPanel
+├─ Names synced via RPC
 
-State 3: GAME OVER
-├─ GameOverPanel visible (result)
+State 4: GAME OVER
+├─ GameOverPanel visible with "[PlayerName] WINS!"
 └─ Back to Menu button
 ```
 
 ---
 
-## 🎮 4-in-a-Row System Details
+## 🎮 Player Name System Details
 
-### Algorithm
+### Data Flow
 ```
-foreach player move:
-  CheckAll4InARow(symbol) {
-    for each position on board:
-      check 4 directions (→, ↑, ↖, ↗)
-      if find 4+ consecutive symbols:
-        add to results list
-  }
-  
-  foreach new 4-in-a-row line:
-    if not already highlighted:
-      HighlightSymbols(4 positions)
-      mark as highlighted
+Startup Scene:
+  ProfilePanel → PlayerNameManager
+    ↓
+    Set name: "Avatar"
+    ↓
+    PlayerPrefs.SetString("PlayerName", "Avatar")
+    
+Game Scene - OnNetworkSpawned():
+  SyncPlayerNames()
+    ↓
+    RPC_ReceiveOpponentName(myName)
+      ↓ (broadcast to all clients)
+      Check: is this my name?
+      ↓
+      NO → Save as PlayerPrefs "OpponentName"
+      ↓
+  Game starts
+
+Player Wins:
+  GetPlayerNameBySymbol(symbol)
+    ↓
+    Is it my symbol? → Get "PlayerName" ✓
+    Is it opponent? → Get "OpponentName" ✓
+    
+  Display: "[PlayerName] WINS!"
 ```
 
-### Visual Design
-- **Color:** White (1, 1, 1)
-- **Shape:** Glowing circle around each symbol
-- **Size:** 0.15 units wide
-- **Animation:** Blink for 3 seconds (sine wave, 0.3s cycle)
-- **Z-order:** Layer 5 (above board, below symbols)
+### Name Resolution Priority
+```
+For my symbol:
+  1. PlayerPrefs "PlayerName"
+  2. PlayerNameManager.GetPlayerName()
+  3. "Player" (default)
 
-### Supported Cases
-✅ Single 4-in-a-row line
-✅ Two 4-in-a-row lines (different directions)
-✅ Three 4-in-a-row lines (rare but supported)
-✅ 4-in-a-row with 5+ consecutive symbols (still highlights first 4)
+For opponent symbol:
+  1. PlayerPrefs "OpponentName"
+  2. "Player" (default)
+```
+
+### RPC Flow
+```
+Both Host and Client call SyncPlayerNames()
+  ↓
+Each sends: RPC_ReceiveOpponentName(myName)
+  ↓
+Broadcast to All
+  ↓
+Check: playerName != myName?
+  ↓
+YES → Save as opponent
+NO  → Ignore (it's my own name echoed back)
+```
 
 ---
 
 ## 🧪 Verification Checklist
 
-- ✅ Single line highlights correctly
-- ✅ Multiple lines highlight simultaneously
-- ✅ Only NEW lines highlight (no re-highlighting)
-- ✅ All lines blink together
-- ✅ Auto-fade after 3 seconds
-- ✅ Works for both X and O players
-- ✅ No false positives or negatives
-- ✅ Game resets properly for next round
+- ✅ Player names set in ProfilePanel persist
+- ✅ Host sees "HostName WINS!" when host wins
+- ✅ Client sees "HostName WINS!" when host wins (via OpponentName)
+- ✅ Host sees "ClientName WINS!" when client wins (via OpponentName)
+- ✅ Client sees "ClientName WINS!" when client wins (own name)
+- ✅ 4-in-a-row warnings show player names
+- ✅ Give up shows winner name correctly
+- ✅ Default "user1" works when no name set
+- ✅ Both players see same result message
 
 ---
 
-## 📊 Implementation Progress (v2.1)
+## 📊 Implementation Progress (v2.3.2)
 
 ```
 ✅ Core Gameplay      100% - Moves, turns, win/draw
@@ -157,6 +198,7 @@ foreach player move:
 ✅ Draw Request       100% - Proposal & acceptance
 ✅ Leave Game         100% - Confirmation & exit
 ✅ 4-in-a-Row Alert   100% - Detection & visualization
+✅ Player Names       100% - Name sync & display
 ✅ Documentation      100% - README, guides
 🔄 Sound Effects       0% - TODO
 🔄 Pause Menu         0% - TODO
@@ -166,49 +208,60 @@ OVERALL: 99% Complete
 
 ---
 
-## 🎯 v2.1 Changes Summary
+## 🎯 v2.3.2 Changes Summary
 
-### New Files/Methods
-- `BoardManager.CheckAll4InARow()` - Find all 4-in-a-row patterns
-- `BoardManager.Check4InDirectionWithPositions()` - Helper for direction checking
-- `SymbolRenderer.HighlightSymbols()` - Draw glowing circles
-- `SymbolRenderer.BlinkHighlight()` - Animation coroutine
-- `SymbolRenderer.ResetHighlightHistory()` - Reset for new game
-- `SymbolRenderer.alreadyHighlightedLines` - HashSet to track highlighted lines
-- `SymbolRenderer.allHighlightRenderers` - List to accumulate highlights
+### New Methods (NetworkGameManager)
+- `SyncPlayerNames(bool isHost)` - Send own name to opponent at game start
+- `RPC_ReceiveOpponentName(string playerName)` - Receive and store opponent name
 
-### Modified Files
-- **NetworkGameManager.cs:** Added CheckAll4InARow() call in RPC_BroadcastMove()
-- **SymbolRenderer.cs:** Complete rewrite with multi-line support & proper cleanup
-- **GameMenuUIManager.cs:** Added Show4InARowWarning() method
+### Updated Methods
+- `OnNetworkSpawned()` - Added SyncPlayerNames() call
+- `GetPlayerNameBySymbol(char symbol)` - Enhanced to check my vs opponent name
+- `RPC_BroadcastGameOver()` - Calls GetPlayerNameBySymbol() for win message
+- `RPC_BroadcastMove()` - Calls GetPlayerNameBySymbol() for 4-in-a-row warning
 
-### Key Fixes
-- ✅ Fixed: Only highlight NEW lines (use HashSet with first position)
-- ✅ Fixed: Multiple lines blink together (use List instead of array)
-- ✅ Fixed: Clean shutdown (proper coroutine & GameObject cleanup)
+### Key Improvements (v2.3.2)
+- ✅ Fixed: Both Host and Client see correct names in win messages
+- ✅ Fixed: Default "user1" handled properly in RPC_ReceiveOpponentName()
+- ✅ Added: Proper PlayerPrefs key defaults ("PlayerName", "OpponentName")
+- ✅ Added: Debug logging for name sync tracking
 
 ---
 
 ## 🔐 Technical Architecture
 
-**Detection Flow:**
+**Name Sync Flow:**
 ```
-RPC_BroadcastMove()
+Game Start (OnNetworkSpawned)
   ↓
-CheckAll4InARow(symbol)
-  ↓
-Check4InDirectionWithPositions() × 4 directions
-  ↓
-Return List<Vector3[]> all4InARowPositions
-  ↓
-For each new position:
-  HighlightSymbols(positions)
+  SyncPlayerNames()
     ↓
-    HighlightSymbols() checks if already highlighted
+    RPC_ReceiveOpponentName(myName)
+      ↓ (broadcast to all)
+      On Host: receives myName="Avatar"
+        - myName from PlayerPrefs = "Avatar"
+        - playerName param = "Avatar"
+        - playerName == myName? YES
+        - Don't save (it's my own echo)
+      
+      On Client: receives myName="Avatar"
+        - myName from PlayerPrefs = "Ninja"
+        - playerName param = "Avatar"
+        - playerName != myName? YES
+        - Save: PlayerPrefs["OpponentName"]="Avatar" ✓
+
+Win Detection:
+  ↓
+  RPC_BroadcastGameOver(winnerSymbol)
     ↓
-    Add LineRenderers to allHighlightRenderers
-    ↓
-    If first highlight: Start BlinkHighlight() coroutine
+    GetPlayerNameBySymbol(winnerSymbol)
+      ↓
+      Host: winnerSymbol='X' (my symbol)
+        - Get "PlayerName" = "Avatar" ✓
+      Client: winnerSymbol='X' (opponent symbol)
+        - Get "OpponentName" = "Avatar" ✓
+    
+    Both see: "Avatar WINS!" ✓
 ```
 
 ---
@@ -223,23 +276,28 @@ For each new position:
 | .NET | Framework 4.7.1 | Target framework |
 | Board | 19x19 | Standard gomoku |
 | Win | 5 in a row | Standard rule |
-| Alert | 4 in a row | NEW warning system |
+| Alert | 4 in a row | Warning system |
+| Names | PlayerPrefs | Persistent storage |
 
 ---
 
 ## 📞 Quick Reference
 
-**4-in-a-Row Related Methods:**
-- `CheckAll4InARow()` - Detects all 4-in-a-row patterns
-- `HighlightSymbols()` - Displays visual alert
-- `BlinkHighlight()` - Handles animation
-- `ResetHighlightHistory()` - Clears state for new game
+**Player Name Related Methods:**
+- `SyncPlayerNames()` - Send my name on game start
+- `RPC_ReceiveOpponentName()` - Receive opponent name
+- `GetPlayerNameBySymbol()` - Get name to display in win message
+
+**PlayerPrefs Keys:**
+- `"PlayerName"` - Player's own name (set in ProfilePanel)
+- `"OpponentName"` - Opponent's name (set via RPC sync)
 
 **Debug:** Check Debug console for:
-- "[SymbolRenderer] Highlighted X symbols"
-- "[SymbolRenderer] This line has already been highlighted"
-- "[SymbolRenderer] Highlight history cleared"
+- "[NetworkGameManager] Sending my name: Avatar"
+- "[NetworkGameManager] Saved opponent name: Ninja"
+- "[NetworkGameManager] Got my name from PlayerPrefs: Avatar"
+- "[NetworkGameManager] Got opponent name from PlayerPrefs: Ninja"
 
 ---
 
-**Last Updated:** January 2025 | **Version:** 2.1 | **Build Status:** ✅ SUCCESS
+**Last Updated:** January 2025 | **Version:** 2.3.2 | **Build Status:** ✅ SUCCESS

@@ -74,6 +74,9 @@ public class NetworkGameManager : NetworkBehaviour
             {
                 Debug.LogError("[NetworkGameManager] GameUIManager is null!");
             }
+            
+            // Sync player names between Host and Client
+            SyncPlayerNames(isServer);
         }
         else
         {
@@ -173,7 +176,8 @@ public class NetworkGameManager : NetworkBehaviour
 
             if (boardManager.CheckWin(symbolChar))
             {
-                string resultMsg = symbolChar == 'X' ? "HOST (X) WINS!" : "CLIENT (O) WINS!";
+                string playerName = GetPlayerNameBySymbol(symbolChar);
+                string resultMsg = $"{playerName} WINS!";
                 if (gameUIManager != null)
                     gameUIManager.ShowGameOverPanel(resultMsg);
                 isGameReady = false;
@@ -201,7 +205,7 @@ public class NetworkGameManager : NetworkBehaviour
             // Check ALL 4 in a row positions and highlight them
             if (boardManager.CheckAll4InARow(symbolChar, out System.Collections.Generic.List<Vector3[]> all4InARowPositions))
             {
-                string playerName = symbolChar == 'X' ? "HOST (X)" : "CLIENT (O)";
+                string playerName = GetPlayerNameBySymbol(symbolChar);
                 GameMenuUIManager gameMenuUIManager = FindObjectOfType<GameMenuUIManager>();
                 if (gameMenuUIManager != null)
                 {
@@ -251,13 +255,10 @@ public class NetworkGameManager : NetworkBehaviour
         Debug.Log($"[RPC_BroadcastGameOver] Winner: {winnerChar}");
         
         string resultMsg;
-        if (winnerChar == 'X')
+        if (winnerChar == 'X' || winnerChar == 'O')
         {
-            resultMsg = "HOST (X) WINS!";
-        }
-        else if (winnerChar == 'O')
-        {
-            resultMsg = "CLIENT (O) WINS!";
+            string playerName = GetPlayerNameBySymbol(winnerChar);
+            resultMsg = $"{playerName} WINS!";
         }
         else
         {
@@ -272,6 +273,53 @@ public class NetworkGameManager : NetworkBehaviour
         isGameReady = false;
     }
 
+    /// <summary>
+    /// Get player name by their symbol (X or O)
+    /// Uses PlayerPrefs first, then falls back to PlayerNameManager
+    /// </summary>
+    private string GetPlayerNameBySymbol(char symbol)
+    {
+        // Determine if this symbol is my symbol
+        bool isMySymbol = (symbol == (char)myPlayerSymbol);
+        
+        // If it's my symbol, get my name
+        if (isMySymbol)
+        {
+            string myName = PlayerPrefs.GetString("PlayerName", null);
+            if (!string.IsNullOrEmpty(myName))
+            {
+                Debug.Log($"[NetworkGameManager] Got my name from PlayerPrefs: {myName}");
+                return myName;
+            }
+            
+            // Fallback: Try PlayerNameManager for my name
+            PlayerNameManager playerNameManager = FindObjectOfType<PlayerNameManager>();
+            if (playerNameManager != null)
+            {
+                string name = playerNameManager.GetPlayerName();
+                if (!string.IsNullOrEmpty(name))
+                {
+                    Debug.Log($"[NetworkGameManager] Got my name from PlayerNameManager: {name}");
+                    return name;
+                }
+            }
+        }
+        else
+        {
+            // If it's opponent's symbol, get opponent name
+            string opponentName = PlayerPrefs.GetString("OpponentName", null);
+            if (!string.IsNullOrEmpty(opponentName))
+            {
+                Debug.Log($"[NetworkGameManager] Got opponent name from PlayerPrefs: {opponentName}");
+                return opponentName;
+            }
+        }
+        
+        // Last resort: Default name
+        Debug.LogWarning($"[NetworkGameManager] Could not find player name for symbol {symbol}, using 'Player'");
+        return "Player";
+    }
+    
     // ========== DRAW REQUEST SYSTEM ==========
 
     [Rpc(RpcSources.All, RpcTargets.StateAuthority)]
@@ -390,4 +438,31 @@ public class NetworkGameManager : NetworkBehaviour
 
     // Hàm công khai để lấy symbol của player
     public byte GetPlayerSymbol() => myPlayerSymbol;
+
+    /// <summary>
+    /// Sync player names between Host and Client
+    /// </summary>
+    private void SyncPlayerNames(bool isHost)
+    {
+        string myName = PlayerPrefs.GetString("PlayerName", "user1");
+        
+        // Both Host and Client send their own name to everyone
+        RPC_ReceiveOpponentName(myName);
+        Debug.Log($"[NetworkGameManager] Sending my name: {myName}");
+    }
+
+    [Rpc(RpcSources.All, RpcTargets.All)]
+    private void RPC_ReceiveOpponentName(string playerName)
+    {
+        // Check if this is NOT my own name
+        string myName = PlayerPrefs.GetString("PlayerName", "user1");
+        
+        if (!string.IsNullOrEmpty(playerName) && playerName != myName)
+        {
+            // This is opponent's name, save it
+            PlayerPrefs.SetString("OpponentName", playerName);
+            PlayerPrefs.Save();
+            Debug.Log($"[NetworkGameManager] Saved opponent name: {playerName}");
+        }
+    }
 }
