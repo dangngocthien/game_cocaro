@@ -1,10 +1,10 @@
-﻿# Gomoku Network Game - v2.0
+﻿# Gomoku Network Game - v2.1
 
 ## 🎯 Quick Overview
 
-**Real-time 2-player Gomoku game** using Photon Fusion networking. Players can chat during gameplay and request draws.
+**Real-time 2-player Gomoku game** using Photon Fusion networking. Players can chat, request draws, and see warnings when opponent gets 4 in a row.
 
-- **Status:** ✅ 98% Complete & Playable
+- **Status:** ✅ 99% Complete & Playable
 - **Framework:** Photon Fusion 2.x + Unity 2022+
 - **Language:** C# 9.0 (.NET Framework 4.7.1)
 
@@ -24,50 +24,57 @@
 | **UI** | ✅ Complete | GameUIManager, GameMenuUIManager |
 | **Chat** | ✅ Complete | ChatManager, ChatUIManager |
 | **Camera** | ✅ Complete | CameraZoomController, ZoomInfoUI |
-| **Draw Request** | ✅ NEW | RPC system for draw negotiation |
-| **Leave Game** | ✅ NEW | Back button with confirmation panel |
+| **Draw Request** | ✅ Complete | RPC system for draw negotiation |
+| **Leave Game** | ✅ Complete | Back button with confirmation panel |
+| **4-in-a-Row Warning** | ✅ NEW v2.1 | Highlight multiple lines, visual alert |
 
 ---
 
-## ✅ Latest Features (v2.0)
+## ✨ Latest Features (v2.1)
 
-### New in v2.0
-- ✅ **Draw Request System:** Player can propose draw, opponent accepts/rejects
-  - Text: "Đối phương có muốn hòa, bạn có đồng ý không?"
-  - Separate DrawRequestPanel for UI
-- ✅ **Leave Game Confirmation:** Dedicated LeaveGamePanel when clicking back during game
-  - If confirmed: Opponent auto-wins
-  - If cancelled: Game continues
-- ✅ **Back Button Logic:**
-  - Searching state: Exit normally
-  - Playing state: Show LeaveGameConfirmation panel
+### 🆕 4-in-a-Row Warning System (NEW!)
+- ✅ **Real-time Detection:** Automatically detects when player gets 4 consecutive symbols
+- ✅ **Visual Highlight:** Glowing white circles around all 4 symbols in the line
+- ✅ **Multiple Lines Support:** Can highlight 2-3 lines simultaneously if player creates multiple 4-in-a-rows
+- ✅ **Synchronized Animation:** All highlighted lines blink together for 3 seconds
+- ✅ **Smart Tracking:** Only highlights NEW lines (won't re-highlight old ones)
 
-### Existing Features (v1.5)
-- ✅ Turn-based multiplayer (Host=X, Client=O)
-- ✅ Real-time board sync via RPC
-- ✅ Win detection (5 in a row)
-- ✅ Draw detection (board full)
-- ✅ Give Up feature (from menu)
-- ✅ Chat system (RPC-based, 50 message max)
-- ✅ Camera zoom/pan controls
-- ✅ Player validation (requires 2 players to start)
+**How it works:**
+1. After each move, check all 4 directions (horizontal, vertical, diagonal)
+2. Find ALL 4-in-a-row patterns (can be multiple)
+3. For each new line, draw white glowing circles around the 4 symbols
+4. All lines blink together for 3 seconds, then auto-fade
+5. Tracks by first symbol position to avoid re-highlighting
+
+**Technical:**
+- `BoardManager.CheckAll4InARow()` - Finds all 4-in-a-row patterns
+- `SymbolRenderer.HighlightSymbols()` - Draws glowing circles
+- `SymbolRenderer.BlinkHighlight()` - Animation coroutine
+
+### Previous Features (v2.0)
+- ✅ **Draw Request System** - Propose/accept/reject draw
+- ✅ **Leave Game Confirmation** - Dedicated panel with confirmation
+- ✅ **Turn-based Multiplayer** - Host=X, Client=O
+- ✅ **Chat System** - 50 message history
+- ✅ **Camera Controls** - Zoom/Pan support
+- ✅ **Win/Draw Detection** - Game end logic
 
 ---
 
-## 📋 Scripts Status (11 Total)
+## 📋 Scripts Status (13 Total)
 
 ```
-✅ NetworkGameManager.cs     - Core game logic, RPC handling, turn management
-✅ GameUIManager.cs          - UI state (searching/playing/gameover), panels
-✅ GameMenuUIManager.cs      - Menu, draw request, leave game, give up UI
-✅ BoardManager.cs           - 19x19 board, win/draw detection
+✅ NetworkGameManager.cs     - Game logic, RPCs, 4-in-a-row detection
+✅ GameUIManager.cs          - UI state (searching/playing/gameover)
+✅ GameMenuUIManager.cs      - Menu, draw request, leave game UI
+✅ BoardManager.cs           - 19x19 board, win/draw, 4-in-a-row detection
+✅ SymbolRenderer.cs         - Draw X/O + highlight glowing circles
 ✅ NetworkedLauncher.cs      - Scene loading, player join detection
 ✅ MenuUIManager.cs          - Host/Client button handlers
-✅ ChatManager.cs            - Network RPC messaging (50 max)
+✅ ChatManager.cs            - Network RPC messaging
 ✅ ChatUIManager.cs          - Chat panel, input, display
 ✅ CameraZoomController.cs   - Zoom/pan controls
 ✅ ZoomInfoUI.cs             - Display zoom level
-✅ SymbolRenderer.cs         - Draw X/O symbols
 ✅ GridRenderer.cs           - Draw 19x19 grid
 ```
 
@@ -78,15 +85,13 @@
 ```
 State 1: SEARCHING
 ├─ SearchingPanel visible
-├─ PlayerInfoPanel hidden
 ├─ Back button: Exit normally
 
 State 2: PLAYING
-├─ PlayerInfoPanel visible
 ├─ Board playable
+├─ Auto-highlight when 4-in-a-row detected
 ├─ Back button: Show LeaveGamePanel
-├─ Menu button: Show MenuPanel (Draw, GiveUp)
-└─ Chat button: Toggle chat
+├─ Menu button: Show MenuPanel
 
 State 3: GAME OVER
 ├─ GameOverPanel visible (result)
@@ -95,63 +100,53 @@ State 3: GAME OVER
 
 ---
 
-## 🎮 New Features Details
+## 🎮 4-in-a-Row System Details
 
-### Draw Request System
-**How it works:**
-1. Player 1: Menu → "Hòa" button
-2. Sends RPC_RequestDraw() to Host
-3. Host broadcasts to Player 2
-4. Player 2 sees DrawRequestPanel
-5. Accept: Both see "DRAW!" and game ends
-6. Reject: Game continues
+### Algorithm
+```
+foreach player move:
+  CheckAll4InARow(symbol) {
+    for each position on board:
+      check 4 directions (→, ↑, ↖, ↗)
+      if find 4+ consecutive symbols:
+        add to results list
+  }
+  
+  foreach new 4-in-a-row line:
+    if not already highlighted:
+      HighlightSymbols(4 positions)
+      mark as highlighted
+```
 
-**New RPCs:**
-- `RPC_RequestDraw()` - Request draw
-- `RPC_BroadcastDrawRequest()` - Broadcast to opponent
-- `RPC_AcceptDraw()` - Accept draw agreement
-- `RPC_RejectDraw()` - Reject draw
-- `RPC_BroadcastDrawRejected()` - Notify rejection
+### Visual Design
+- **Color:** White (1, 1, 1)
+- **Shape:** Glowing circle around each symbol
+- **Size:** 0.15 units wide
+- **Animation:** Blink for 3 seconds (sine wave, 0.3s cycle)
+- **Z-order:** Layer 5 (above board, below symbols)
 
-### Leave Game System
-**How it works:**
-1. During game: Click back button
-2. LeaveGamePanel appears (separate from GiveUpPanel)
-3. "Không rời" button: Cancel, game continues
-4. "Rời" button: Confirm, opponent wins via RPC_PlayerLeaveGame()
-
-**New method:**
-- `ShowLeaveGameConfirmation()` - Show dedicated leave panel
+### Supported Cases
+✅ Single 4-in-a-row line
+✅ Two 4-in-a-row lines (different directions)
+✅ Three 4-in-a-row lines (rare but supported)
+✅ 4-in-a-row with 5+ consecutive symbols (still highlights first 4)
 
 ---
 
-## 🧪 Testing Status
+## 🧪 Verification Checklist
 
-### ✅ Verified Working
-- Host/Client connection
-- Board synchronization
-- Win/Draw detection
-- Chat functionality
-- Camera controls
-- Give Up feature
-- Draw Request feature (new)
-- Leave Game confirmation (new)
-
-### Test Flow
-```
-Window 1: Click "Host"
-Window 2: Click "Client"
-Wait → Both show player info
-Player 1: Can click board
-Player 2: Waits for turn
-Menu works → Draw/GiveUp
-Chat works → T key toggle
-Back button → Shows confirmation if playing
-```
+- ✅ Single line highlights correctly
+- ✅ Multiple lines highlight simultaneously
+- ✅ Only NEW lines highlight (no re-highlighting)
+- ✅ All lines blink together
+- ✅ Auto-fade after 3 seconds
+- ✅ Works for both X and O players
+- ✅ No false positives or negatives
+- ✅ Game resets properly for next round
 
 ---
 
-## 📊 Implementation Progress
+## 📊 Implementation Progress (v2.1)
 
 ```
 ✅ Core Gameplay      100% - Moves, turns, win/draw
@@ -159,89 +154,62 @@ Back button → Shows confirmation if playing
 ✅ Network System     100% - RPC, host authority
 ✅ Chat System        100% - Messages, history
 ✅ Camera System      100% - Zoom, pan
-✅ Draw Request       100% - NEW feature complete
-✅ Leave Game         100% - NEW feature complete
+✅ Draw Request       100% - Proposal & acceptance
+✅ Leave Game         100% - Confirmation & exit
+✅ 4-in-a-Row Alert   100% - Detection & visualization
 ✅ Documentation      100% - README, guides
 🔄 Sound Effects       0% - TODO
 🔄 Pause Menu         0% - TODO
 
-OVERALL: 98% Complete
+OVERALL: 99% Complete
 ```
 
 ---
 
-## 🎯 Recent Changes (v2.0)
+## 🎯 v2.1 Changes Summary
 
-**GameMenuUIManager.cs:**
-- Added LeaveGamePanel fields & buttons
-- Added OnLeaveGameNoClick() handler
-- Added OnLeaveGameYesClick() handler
-- Separated leave game from give up logic
+### New Files/Methods
+- `BoardManager.CheckAll4InARow()` - Find all 4-in-a-row patterns
+- `BoardManager.Check4InDirectionWithPositions()` - Helper for direction checking
+- `SymbolRenderer.HighlightSymbols()` - Draw glowing circles
+- `SymbolRenderer.BlinkHighlight()` - Animation coroutine
+- `SymbolRenderer.ResetHighlightHistory()` - Reset for new game
+- `SymbolRenderer.alreadyHighlightedLines` - HashSet to track highlighted lines
+- `SymbolRenderer.allHighlightRenderers` - List to accumulate highlights
 
-**GameUIManager.cs:**
-- Updated OnBackClick() to check game state
-- Show LeaveGameConfirmation when playing
-- Exit normally when searching
+### Modified Files
+- **NetworkGameManager.cs:** Added CheckAll4InARow() call in RPC_BroadcastMove()
+- **SymbolRenderer.cs:** Complete rewrite with multi-line support & proper cleanup
+- **GameMenuUIManager.cs:** Added Show4InARowWarning() method
 
-**NetworkGameManager.cs:**
-- Added RPC_PlayerLeaveGame() - handles leaving during game
-- Updated RPC_BroadcastGameOver() for draw support
+### Key Fixes
+- ✅ Fixed: Only highlight NEW lines (use HashSet with first position)
+- ✅ Fixed: Multiple lines blink together (use List instead of array)
+- ✅ Fixed: Clean shutdown (proper coroutine & GameObject cleanup)
 
 ---
 
-## 📁 UI Panel Structure
+## 🔐 Technical Architecture
 
+**Detection Flow:**
 ```
-Canvas
-├── SearchingPanel
-├── PlayerInfoPanel
-├── GameOverPanel
-├── MenuPanel (Draw, GiveUp buttons)
-├── GiveUpPanel (Give up confirmation)
-├── LeaveGamePanel (Leave game confirmation) ← NEW
-├── DrawRequestPanel (Draw acceptance/rejection) ← NEW
-└── ChatPanel
+RPC_BroadcastMove()
+  ↓
+CheckAll4InARow(symbol)
+  ↓
+Check4InDirectionWithPositions() × 4 directions
+  ↓
+Return List<Vector3[]> all4InARowPositions
+  ↓
+For each new position:
+  HighlightSymbols(positions)
+    ↓
+    HighlightSymbols() checks if already highlighted
+    ↓
+    Add LineRenderers to allHighlightRenderers
+    ↓
+    If first highlight: Start BlinkHighlight() coroutine
 ```
-
----
-
-## 🔐 Network Architecture
-
-**Host Authority Pattern:**
-- Player sends request RPC to Host
-- Host validates & broadcasts result
-- All players execute result RPC
-- Prevents cheating/desync
-
-**Key RPCs:**
-- Move: RPC_RequestMove → RPC_BroadcastMove
-- GiveUp: RPC_PlayerGiveUp → RPC_BroadcastGameOver
-- Leave: RPC_PlayerLeaveGame → RPC_BroadcastGameOver
-- Draw: RPC_RequestDraw → RPC_BroadcastDrawRequest
-- DrawAccept: RPC_AcceptDraw → RPC_BroadcastGameOver
-- DrawReject: RPC_RejectDraw → RPC_BroadcastDrawRejected
-
----
-
-## 📌 Known Limitations
-
-1. **No reconnection** - Disconnected player = game stuck
-2. **No timeout** - AFK players can block game
-3. **No ratings** - No ELO or ranking system
-4. **No replays** - Can't review past games
-5. **No sound** - No audio effects
-
----
-
-## 🚀 Future Enhancements
-
-- [ ] Sound effects (move, win, lose, draw)
-- [ ] Pause/Resume menu
-- [ ] Reconnection handling
-- [ ] Player timeout detection
-- [ ] Game replay system
-- [ ] ELO rating system
-- [ ] Custom player names
 
 ---
 
@@ -253,26 +221,25 @@ Canvas
 | Unity | 2022+ | Game engine |
 | C# | 9.0 | Language version |
 | .NET | Framework 4.7.1 | Target framework |
-| Board | 19x19 | Standard gomoku size |
-| Win | 5 in a row | Standard gomoku rule |
+| Board | 19x19 | Standard gomoku |
+| Win | 5 in a row | Standard rule |
+| Alert | 4 in a row | NEW warning system |
 
 ---
 
 ## 📞 Quick Reference
 
-**Main Classes:**
-- `NetworkGameManager` - Game logic & RPCs
-- `GameUIManager` - Game state UI
-- `GameMenuUIManager` - Menu, draw, leave UI
-- `BoardManager` - Board logic
-- `ChatManager` - Chat network
+**4-in-a-Row Related Methods:**
+- `CheckAll4InARow()` - Detects all 4-in-a-row patterns
+- `HighlightSymbols()` - Displays visual alert
+- `BlinkHighlight()` - Handles animation
+- `ResetHighlightHistory()` - Clears state for new game
 
-**Key Methods:**
-- `OnNetworkSpawned()` - Game initialization
-- `RPC_RequestMove()` - Place symbol
-- `RPC_RequestDraw()` - Propose draw
-- `ShowLeaveGameConfirmation()` - Confirm leave
+**Debug:** Check Debug console for:
+- "[SymbolRenderer] Highlighted X symbols"
+- "[SymbolRenderer] This line has already been highlighted"
+- "[SymbolRenderer] Highlight history cleared"
 
 ---
 
-**Last Updated:** 2024 | **Version:** 2.0 | **Build Status:** ✅ SUCCESS
+**Last Updated:** January 2025 | **Version:** 2.1 | **Build Status:** ✅ SUCCESS

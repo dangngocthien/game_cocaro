@@ -1,4 +1,4 @@
-using System.Collections;
+﻿using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
@@ -27,6 +27,7 @@ public class GameMenuUIManager : MonoBehaviour
     [SerializeField] private Button drawRejectButton; // Reject draw button
 
     private bool isLeaveGameConfirmation = false; // Track if confirmation is for leaving game
+    private bool isFourSymbolWarningActive = false; // Track if the 4-symbol warning is active
 
     private void Start()
     {
@@ -234,6 +235,41 @@ public class GameMenuUIManager : MonoBehaviour
             drawRequestPanel.SetActive(false);
             Debug.Log("[GameMenuUIManager] Draw request panel hidden");
         }
+    }
+
+    /// <summary>
+    /// Show warning when a player reaches 4 in a row (multiple lines supported)
+    /// </summary>
+    public void Show4InARowWarning(string playerName, List<Vector3[]> all4InARowPositions)
+    {
+        Debug.Log($"[GameMenuUIManager] ⚠️ WARNING: {playerName} has {all4InARowPositions.Count} line(s) of 4 in a row!");
+        
+        // Find SymbolRenderer once and highlight all lines at once
+        SymbolRenderer symbolRenderer = FindObjectOfType<SymbolRenderer>();
+        if (symbolRenderer == null)
+        {
+            Debug.LogWarning("[GameMenuUIManager] SymbolRenderer not found!");
+            return;
+        }
+
+        // Highlight each line (but all together, no restart)
+        foreach (var symbolPositions in all4InARowPositions)
+        {
+            if (symbolPositions != null && symbolPositions.Length >= 4)
+            {
+                symbolRenderer.HighlightSymbols(symbolPositions);
+                Debug.Log($"[GameMenuUIManager] Highlighted {symbolPositions.Length} symbols");
+            }
+        }
+    }
+
+    /// <summary>
+    /// Overload: Single line (for backwards compatibility)
+    /// </summary>
+    public void Show4InARowWarning(string playerName, Vector3[] symbolPositions)
+    {
+        var list = new List<Vector3[]> { symbolPositions };
+        Show4InARowWarning(playerName, list);
     }
 
     /// <summary>

@@ -197,6 +197,18 @@ public class NetworkGameManager : NetworkBehaviour
                 var runner = NetworkedLauncher.CurrentRunner;
                 gameUIManager.UpdateUI(runner.IsServer, (char)myPlayerSymbol, isMyTurn);
             }
+
+            // Check ALL 4 in a row positions and highlight them
+            if (boardManager.CheckAll4InARow(symbolChar, out System.Collections.Generic.List<Vector3[]> all4InARowPositions))
+            {
+                string playerName = symbolChar == 'X' ? "HOST (X)" : "CLIENT (O)";
+                GameMenuUIManager gameMenuUIManager = FindObjectOfType<GameMenuUIManager>();
+                if (gameMenuUIManager != null)
+                {
+                    // Highlight tất cả hàng 4 quân CÙNG LÚC (không loop)
+                    gameMenuUIManager.Show4InARowWarning(playerName, all4InARowPositions);
+                }
+            }
         }
     }
 
