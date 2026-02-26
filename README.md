@@ -28,10 +28,38 @@
 | **Leave Game** | ✅ Complete | Back button with confirmation panel |
 | **4-in-a-Row Warning** | ✅ Complete | Highlight multiple lines, visual alert |
 | **Player Names** | ✅ NEW v2.3 | Display player names in win messages |
+| **Loading Panel** | ✅ NEW v2.4 | Indicates loading state when creating/joining room |
 
 ---
 
 ## ✨ Latest Features (v2.3.2)
+
+### 🆕 Loading Panel (NEW v2.4!)
+- ✅ **Loading Indicator:** Shows when creating/joining room
+  - "Đang tạo phòng..." when player clicks Host
+  - "Đang vào phòng..." when player clicks Client
+- ✅ **Spinning Icon:** Rotating animation to indicate loading
+  - Smooth 360°/second rotation
+  - Auto-hides when opponent is found
+- ✅ **Network Ready:** Panel appears immediately after button click
+  - Panel disappears on OnOpponentFound()
+  - Transitions to Searching state automatically
+
+**How it works:**
+1. Player clicks "Tạo Phòng" or "Vào Phòng" button
+2. MenuUIManager.OnHostClick/OnClientClick() called
+3. LoadingUIManager.ShowLoading() displays panel
+4. Icon starts rotating continuously
+5. Game Scene loads
+6. Opponent joins → GameUIManager.OnOpponentFound()
+7. LoadingUIManager.HideLoading() hides panel
+8. Searching panel displays instead
+
+**Technical:**
+- `LoadingUIManager.cs` - Manages loading panel visibility and rotation
+- `ShowLoading(isHost)` - Show panel with appropriate message
+- `HideLoading()` - Hide panel when opponent found
+- Update() - Handles continuous rotation of icon
 
 ### 🆕 Player Name Display (NEW!)
 - ✅ **Win Messages:** Shows player names instead of "X" or "O"
@@ -77,6 +105,7 @@
 ✅ SymbolRenderer.cs         - Draw X/O + highlight glowing circles
 ✅ NetworkedLauncher.cs      - Scene loading, player join detection
 ✅ MenuUIManager.cs          - Host/Client button handlers
+✅ LoadingUIManager.cs       - Loading panel, spinning icon (NEW v2.4)
 ✅ ChatManager.cs            - Network RPC messaging
 ✅ ChatUIManager.cs          - Chat panel, input, display
 ✅ CameraZoomController.cs   - Zoom/pan controls
@@ -94,6 +123,13 @@ State 1: NAME SETUP
 ├─ ProfilePanel visible
 ├─ Set/confirm player name
 ├─ Stored in PlayerPrefs "PlayerName"
+
+State 1.5: LOADING
+├─ LoadingPanel visible (NEW v2.4!)
+├─ Icon spinning
+├─ "Đang tạo phòng..." or "Đang vào phòng..."
+├─ Network connecting
+└─ Auto-transition to State 2
 
 State 2: SEARCHING
 ├─ SearchingPanel visible
@@ -184,6 +220,8 @@ NO  → Ignore (it's my own name echoed back)
 - ✅ Give up shows winner name correctly
 - ✅ Default "user1" works when no name set
 - ✅ Both players see same result message
+- ✅ Loading panel appears when hosting or joining
+- ✅ Loading icon spins and then hides on opponent found
 
 ---
 
@@ -192,6 +230,7 @@ NO  → Ignore (it's my own name echoed back)
 ```
 ✅ Core Gameplay      100% - Moves, turns, win/draw
 ✅ UI System          100% - Searching, playing, gameover
+✅ Loading Panel      100% - Spinning icon, state management (NEW v2.4)
 ✅ Network System     100% - RPC, host authority
 ✅ Chat System        100% - Messages, history
 ✅ Camera System      100% - Zoom, pan
@@ -199,7 +238,7 @@ NO  → Ignore (it's my own name echoed back)
 ✅ Leave Game         100% - Confirmation & exit
 ✅ 4-in-a-Row Alert   100% - Detection & visualization
 ✅ Player Names       100% - Name sync & display
-✅ Documentation      100% - README, guides
+✅ Documentation      100% - README, guides + Loading Guide
 🔄 Sound Effects       0% - TODO
 🔄 Pause Menu         0% - TODO
 
@@ -210,94 +249,30 @@ OVERALL: 99% Complete
 
 ## 🎯 v2.3.2 Changes Summary
 
+### New Scripts (v2.4)
+- `LoadingUIManager.cs` - Manage loading panel visibility and icon rotation
+
+### New Methods (LoadingUIManager)
+- `ShowLoading(bool isHost)` - Display loading panel when joining/creating
+- `HideLoading()` - Hide loading panel when opponent found
+- `IsLoading()` - Check if loading panel is currently visible
+
+### Updated Methods
+- `MenuUIManager.OnHostClick()` - Call ShowLoading(true) before starting host
+- `MenuUIManager.OnClientClick()` - Call ShowLoading(false) before starting client
+- `GameUIManager.OnOpponentFound()` - Call HideLoading() to hide panel
+
+### Key Improvements (v2.4)
+- ✅ Loading indicator shows "Creating room" or "Joining room" state
+- ✅ Spinning icon provides visual feedback
+- ✅ Panel auto-hides when opponent joins
+- ✅ Smooth 360°/second rotation with Update() callback
+- ✅ Debug logs for tracking loading state
+
+---
+
+## 🎯 v2.3.2 Changes Summary (Player Names)
+
 ### New Methods (NetworkGameManager)
 - `SyncPlayerNames(bool isHost)` - Send own name to opponent at game start
 - `RPC_ReceiveOpponentName(string playerName)` - Receive and store opponent name
-
-### Updated Methods
-- `OnNetworkSpawned()` - Added SyncPlayerNames() call
-- `GetPlayerNameBySymbol(char symbol)` - Enhanced to check my vs opponent name
-- `RPC_BroadcastGameOver()` - Calls GetPlayerNameBySymbol() for win message
-- `RPC_BroadcastMove()` - Calls GetPlayerNameBySymbol() for 4-in-a-row warning
-
-### Key Improvements (v2.3.2)
-- ✅ Fixed: Both Host and Client see correct names in win messages
-- ✅ Fixed: Default "user1" handled properly in RPC_ReceiveOpponentName()
-- ✅ Added: Proper PlayerPrefs key defaults ("PlayerName", "OpponentName")
-- ✅ Added: Debug logging for name sync tracking
-
----
-
-## 🔐 Technical Architecture
-
-**Name Sync Flow:**
-```
-Game Start (OnNetworkSpawned)
-  ↓
-  SyncPlayerNames()
-    ↓
-    RPC_ReceiveOpponentName(myName)
-      ↓ (broadcast to all)
-      On Host: receives myName="Avatar"
-        - myName from PlayerPrefs = "Avatar"
-        - playerName param = "Avatar"
-        - playerName == myName? YES
-        - Don't save (it's my own echo)
-      
-      On Client: receives myName="Avatar"
-        - myName from PlayerPrefs = "Ninja"
-        - playerName param = "Avatar"
-        - playerName != myName? YES
-        - Save: PlayerPrefs["OpponentName"]="Avatar" ✓
-
-Win Detection:
-  ↓
-  RPC_BroadcastGameOver(winnerSymbol)
-    ↓
-    GetPlayerNameBySymbol(winnerSymbol)
-      ↓
-      Host: winnerSymbol='X' (my symbol)
-        - Get "PlayerName" = "Avatar" ✓
-      Client: winnerSymbol='X' (opponent symbol)
-        - Get "OpponentName" = "Avatar" ✓
-    
-    Both see: "Avatar WINS!" ✓
-```
-
----
-
-## 🛠️ Technical Details
-
-| Component | Version | Notes |
-|-----------|---------|-------|
-| Photon Fusion | 2.x | Networking framework |
-| Unity | 2022+ | Game engine |
-| C# | 9.0 | Language version |
-| .NET | Framework 4.7.1 | Target framework |
-| Board | 19x19 | Standard gomoku |
-| Win | 5 in a row | Standard rule |
-| Alert | 4 in a row | Warning system |
-| Names | PlayerPrefs | Persistent storage |
-
----
-
-## 📞 Quick Reference
-
-**Player Name Related Methods:**
-- `SyncPlayerNames()` - Send my name on game start
-- `RPC_ReceiveOpponentName()` - Receive opponent name
-- `GetPlayerNameBySymbol()` - Get name to display in win message
-
-**PlayerPrefs Keys:**
-- `"PlayerName"` - Player's own name (set in ProfilePanel)
-- `"OpponentName"` - Opponent's name (set via RPC sync)
-
-**Debug:** Check Debug console for:
-- "[NetworkGameManager] Sending my name: Avatar"
-- "[NetworkGameManager] Saved opponent name: Ninja"
-- "[NetworkGameManager] Got my name from PlayerPrefs: Avatar"
-- "[NetworkGameManager] Got opponent name from PlayerPrefs: Ninja"
-
----
-
-**Last Updated:** January 2025 | **Version:** 2.3.2 | **Build Status:** ✅ SUCCESS

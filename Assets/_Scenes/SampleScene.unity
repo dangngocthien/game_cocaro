@@ -2062,6 +2062,7 @@ MonoBehaviour:
   maxZoom: 15
   zoomSpeed: 2
   panSpeed: 0.1
+  panBoundary: 2
 --- !u!1 &534597970
 GameObject:
   m_ObjectHideFlags: 0
@@ -4655,8 +4656,8 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 0}
   m_AnchorMax: {x: 1, y: 1}
-  m_AnchoredPosition: {x: 0, y: -63.373535}
-  m_SizeDelta: {x: 0, y: -576.9752}
+  m_AnchoredPosition: {x: 0, y: 45.057}
+  m_SizeDelta: {x: 0, y: -360.11}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &1218738771
 MonoBehaviour:
@@ -4972,6 +4973,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   backButton: {fileID: 2017841463}
   statusText: {fileID: 1990094800}
+  loadingUIManager: {fileID: 0}
   searchingPanel: {fileID: 1858181191}
   searchStatusText: {fileID: 1883863937}
   playerInfoPanel: {fileID: 1817323218}
@@ -6802,8 +6804,8 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 0}
   m_AnchorMax: {x: 1, y: 1}
-  m_AnchoredPosition: {x: 0, y: 781.3374}
-  m_SizeDelta: {x: 0, y: -1128.9521}
+  m_AnchoredPosition: {x: 0, y: 770.0888}
+  m_SizeDelta: {x: 0, y: -1540.178}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &1858181193
 MonoBehaviour:

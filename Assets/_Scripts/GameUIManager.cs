@@ -9,6 +9,9 @@ public class GameUIManager : MonoBehaviour
     [SerializeField] private Button backButton; // Back arrow button
     [SerializeField] private TextMeshProUGUI statusText; // "Gomoku (Lượt tự do): 19x19"
     
+    // Loading Panel (When creating/joining room)
+    [SerializeField] private LoadingUIManager loadingUIManager;
+    
     // Search Area (When searching for opponent)
     [SerializeField] private GameObject searchingPanel; // Shows when searching
     [SerializeField] private TextMeshProUGUI searchStatusText; // "Đang tìm kiếm đối thủ..."
@@ -114,6 +117,13 @@ public class GameUIManager : MonoBehaviour
         isGameStarted = true;
         
         Debug.Log("[GameUIManager] OnOpponentFound called - Opponent has joined!");
+        
+        // Hide loading panel
+        if (loadingUIManager != null)
+        {
+            loadingUIManager.HideLoading();
+            Debug.Log("[GameUIManager] Loading panel hidden");
+        }
         
         // Hide searching panel
         if (searchingPanel != null)
